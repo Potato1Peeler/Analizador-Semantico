@@ -5,6 +5,11 @@ from openpyxl.styles import Font
 from Logica.optimizador import optimizar_codigo_muerto
 
 try:
+    from Logica.codigo_objeto import generar_codigo_objeto
+except ImportError:
+    from codigo_objeto import generar_codigo_objeto
+
+try:
     from Logica.analizador import (
         reconocimiento, for_header, func_header, patron_return, declaracion_for, asignacion_for, patron_incremento_corto, patron_condicion, operando, tokenizar_expresion, validar_estructura_expresion, tokenizar_condicion, validar_estructura_condicion, llamada_funcion, expresion_regular_funcion, expresion_regular,
     )
@@ -346,6 +351,16 @@ def guardar_excel(gen, ruta_excel, codigo_original):
     hoja_cod.column_dimensions["A"].width = 12
     hoja_cod.column_dimensions["B"].width = 50
 
+    hoja_obj = wb.create_sheet("Codigo Objeto")
+    _escribir_fila(hoja_obj, 1, ["#", "Etiqueta", "Instrucción"], negrita=True)
+    try:
+        for i, (etiqueta, instruccion, n_triplo) in enumerate(generar_codigo_objeto(triplos_opt), start=1):
+            _escribir_fila(hoja_obj, i + 1, [i, etiqueta, instruccion])
+    except ValueError as e:
+        _escribir_fila(hoja_obj, 2, ["", "", f"ERROR: {e}"])
+    for letra, ancho in zip("ABC", (6, 12, 26)):
+        hoja_obj.column_dimensions[letra].width = ancho
+
     try:
         wb.save(ruta_excel)
     except PermissionError:
@@ -440,6 +455,3 @@ def generar_codigo_intermedio(codigo, tabla_errores=None, ruta_excel="codigo_int
 
     guardar_excel(gen, ruta_excel, codigo)
     return ruta_excel
-
-
-                
