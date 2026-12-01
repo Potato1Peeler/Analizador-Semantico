@@ -4,8 +4,9 @@ PREFIJO_ETIQUETA = "ET"
 LIMPIAR_NOMBRES = False
 
 MNEMONICO = {"+": "ADD", "-": "SUB"}
-SALTO_COND = {"<": "JL", ">": "JG", "<=": "JLE", ">=": "JGE", "==": "JE", "!=": "JNE"}
-SALTO_INVERSO = {"JL": "JGE", "JG": "JLE", "JLE": "JG", "JGE": "JL", "JE": "JNE", "JNE": "JE"}
+SALTO_COND = {"<": "LT", ">": "GT", "<=": "LE", ">=": "GE", "==": "EQ", "!=": "NE"}
+SALTO_INVERSO = {"LT": "GE", "GT": "LE", "LE": "GT", "GE": "LT", "EQ": "NE", "NE": "EQ"}
+FUSIONAR_SALTOS = False
 POOL = ["AX", "BX", "CX", "DX"]
 
 
@@ -220,7 +221,7 @@ class GeneradorObjeto:
             self._emit("; TRUE sin comparación previa")
             return
         sig = self.t[self.i + 1] if self.i + 1 < self.n else None
-        if (sig and sig[1] == "FALSE" and isinstance(sig[2], int)
+        if (FUSIONAR_SALTOS and sig and sig[1] == "FALSE" and isinstance(sig[2], int)
                 and destino == self.i + 3 and (self.i + 2) not in self.destinos):
             self.usadas.add(sig[2])
             self._emit(f"{SALTO_INVERSO[cc]} L{sig[2]}")
@@ -277,7 +278,7 @@ class GeneradorObjeto:
         nuevo = {viejo: k for k, viejo in enumerate(sorted(self.usadas), start=1)}
 
         def renumerar(instr):
-            instr = re.sub(r"^(J[A-Z]{1,2}) L(\d+)$",
+            instr = re.sub(r"^([A-Z]{2,3}) L(\d+)$",
                            lambda m: f"{m.group(1)} {PREFIJO_ETIQUETA}{nuevo[int(m.group(2))]}", instr)
             return re.sub(r"OFFSET L(\d+)",
                           lambda m: f"OFFSET {PREFIJO_ETIQUETA}{nuevo[int(m.group(1))]}", instr)

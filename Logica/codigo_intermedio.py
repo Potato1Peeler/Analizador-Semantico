@@ -143,7 +143,7 @@ class Triplos:
             "inicio": self.siguiente_fila(),
             "slot": None,
             "fin_jmp": None,
-            "dinamico": False,
+            "dinamico": dinamico,
             "ret_var": f"ret_{nombre}",
             "parametros": parametros,
             "renglon": self.renglon_actual,
@@ -354,7 +354,7 @@ def guardar_excel(gen, ruta_excel, codigo_original):
     hoja_obj = wb.create_sheet("Codigo Objeto")
     _escribir_fila(hoja_obj, 1, ["#", "Etiqueta", "Instrucción"], negrita=True)
     try:
-        for i, (etiqueta, instruccion, n_triplo) in enumerate(generar_codigo_objeto(triplos_opt), start=1):
+        for i, (etiqueta, instruccion, _) in enumerate(generar_codigo_objeto(triplos_opt), start=1):
             _escribir_fila(hoja_obj, i + 1, [i, etiqueta, instruccion])
     except ValueError as e:
         _escribir_fila(hoja_obj, 2, ["", "", f"ERROR: {e}"])
