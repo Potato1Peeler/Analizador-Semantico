@@ -10,6 +10,11 @@ except ImportError:
     from codigo_objeto import generar_codigo_objeto
 
 try:
+    from Logica.mirilla import aplicar_mirilla
+except ImportError:
+    from mirilla import aplicar_mirilla
+
+try:
     from Logica.analizador import (
         reconocimiento, for_header, func_header, patron_return, declaracion_for, asignacion_for, patron_incremento_corto, patron_condicion, operando, tokenizar_expresion, validar_estructura_expresion, tokenizar_condicion, validar_estructura_condicion, llamada_funcion, expresion_regular_funcion, expresion_regular,
     )
@@ -372,6 +377,7 @@ def generar_codigo_intermedio(codigo, tabla_errores=None, ruta_excel="codigo_int
         return None
     # lineas_con_error = {e.linea for e in errores}
 
+    codigo, _cambios_mirilla = aplicar_mirilla(codigo)   # optimización de mirilla sobre el código fuente
     lineas = codigo.splitlines()
     conteo_llamadas = {}
     for l in lineas:

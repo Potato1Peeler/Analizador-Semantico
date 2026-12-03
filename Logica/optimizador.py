@@ -24,7 +24,7 @@ def _destino(t):
     obj, fuente, op, _ = t
     if op == "JMP" and isinstance(fuente, int):
         return fuente - 1
-    if _es_cond(t) and isinstance(op, int):
+    if _es_cond(t) and isinstance(op, int):      # ("", "TRUE", destino)
         return op - 1
     return None
 
@@ -32,13 +32,13 @@ def _destino(t):
 def _usos_defs(t):
     obj, fuente, op, _ = t
     if op == "JMP":
-        return ({fuente} if _es_id(fuente) else set()), set()
+        return ({fuente} if _es_id(fuente) else set()), set()   # JMP ret_x lee ret_x
     if _es_cond(t):
         return set(), set()
     usos = set()
     if _es_id(fuente):
         usos.add(fuente)
-    if op != "=" and _es_id(obj):
+    if op != "=" and _es_id(obj):                # T1 = T1 op fuente  -> también lee obj
         usos.add(obj)
     return usos, ({obj} if _es_id(obj) else set())
 
@@ -49,6 +49,7 @@ def _esencial(t, idx, ultimo):
 
 
 def _vivas_salida(triplos, vivo):
+    """Análisis de vivacidad sobre el grafo de flujo (respeta ciclos y saltos)."""
     n = len(triplos)
     sig = [None] * (n + 1)
     for i in range(n - 1, -1, -1):
@@ -62,13 +63,13 @@ def _vivas_salida(triplos, vivo):
     for i in activos:
         t = triplos[i]
         d = _destino(t)
-        if t[2] == "JMP" and isinstance(t[1], str):
+        if t[2] == "JMP" and isinstance(t[1], str):        # salto indirecto (retorno dinámico)
             s = set(activos)
         elif d is not None and t[2] == "JMP":
             s = {siguiente(d)}
         elif d is not None and t[1] == "TRUE":
             s = {siguiente(d), siguiente(i + 1)}
-        elif d is not None: 
+        elif d is not None:                                  # FALSE
             s = {siguiente(d)}
         else:
             s = {siguiente(i + 1)}
@@ -99,6 +100,7 @@ def optimizar_codigo_muerto(triplos):
     ultimo = n - 1
     vivo = [True] * n
 
+    # Repite hasta que no se pueda eliminar nada más (quitar una instrucción puede dejar muertas otras)
     while True:
         live_out = _vivas_salida(triplos, vivo)
         eliminadas = False
@@ -112,11 +114,31 @@ def optimizar_codigo_muerto(triplos):
         if not eliminadas:
             break
 
+    # Mirilla: un JMP (o un FALSE) que salta a la instrucción que ya sigue es redundante
+    while True:
+        sig = [None] * (n + 2)
+        for i in range(n, -1, -1):
+            sig[i] = i if (i < n and vivo[i]) else sig[i + 1] if i < n else n
+        cambio = False
+        for i in range(n):
+            if not vivo[i]:
+                continue
+            t = triplos[i]
+            d = _destino(t)
+            if d is not None and (t[2] == "JMP" or t[1] == "FALSE"):
+                if sig[max(0, min(d, n))] == sig[i + 1]:
+                    vivo[i] = False
+                    cambio = True
+        if not cambio:
+            break
+
+    # prefijo[i] = cuántas instrucciones sobreviven antes del índice i
     prefijo = [0] * (n + 1)
     for i in range(n):
         prefijo[i + 1] = prefijo[i] + (1 if vivo[i] else 0)
 
     def nueva_linea(linea_vieja):
+        # Si el destino fue eliminado, apunta a la siguiente instrucción que sobrevive
         idx = max(0, min(linea_vieja - 1, n))
         return prefijo[idx] + 1
 
@@ -132,6 +154,6 @@ def optimizar_codigo_muerto(triplos):
         elif (op == "=" and isinstance(fuente, str) and fuente.isdigit()
               and i + 1 < n and str(triplos[i + 1][0]).startswith("ret_")
               and triplos[i + 1][1] == obj):
-            fuente = str(nueva_linea(int(fuente)))
+            fuente = str(nueva_linea(int(fuente)))          # dirección de retorno dinámica
         final.append((obj, fuente, op, renglon))
     return final
