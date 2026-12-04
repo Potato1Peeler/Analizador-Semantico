@@ -340,18 +340,95 @@ def guardar_excel(gen, ruta_excel, codigo_original):
     _escribir_fila(hoja_cod, 1, ["#", "Código Optimizado"], negrita=True)
     
     renglones_vivos = {t[3] for t in triplos_opt if t[3] > 0}
-    for renglon_ret, nombre_fn in gen.returns:
-        if gen.funciones[nombre_fn]["renglon"] in renglones_vivos:
-            renglones_vivos.add(renglon_ret)
     lineas_originales = codigo_original.splitlines()
-    
+
+    for info in gen.funciones.values():
+        renglones_vivos.add(info["renglon"])
+
+    for renglon_ret, nombre_fn in gen.returns:
+        renglones_vivos.add(renglon_ret)
+
+    pila = []
+
+    for i, linea in enumerate(lineas_originales, start=1):
+        ls = linea.strip()
+
+        if re.match(for_header, ls) or re.match(func_header, ls):
+            pila.append(i)
+
+        elif ls == "}" and pila:
+            inicio = pila.pop()
+
+            if inicio in renglones_vivos:
+                renglones_vivos.add(i)
+            else:
+                renglones_vivos.discard(i)
+
+    nombres_necesarios = set()
+
+    for i in renglones_vivos:
+        sin_cadenas = re.sub(
+            r'"[^"]*"', ' ', lineas_originales[i - 1]
+        )
+
+        nombres_necesarios.update(
+            re.findall(expresion_regular, sin_cadenas)
+        )
+
     fila_excel = 2
     contador_lineas = 1
+    pila = []
+
     for i, linea in enumerate(lineas_originales, start=1):
-        if i in renglones_vivos:
-            _escribir_fila(hoja_cod, fila_excel, [contador_lineas, linea.strip()])
-            fila_excel += 1
-            contador_lineas += 1
+        ls = linea.strip()
+
+        if re.match(for_header, ls) or re.match(func_header, ls):
+            pila.append(i in renglones_vivos)
+
+        if pila and not all(pila):
+            if ls == "}":
+                pila.pop()
+            continue
+
+        if ls == "}" and pila:
+            pila.pop()
+
+        resultado = reconocimiento(ls)
+
+        if i not in renglones_vivos:
+
+            if resultado[0] == "Declaracion":
+                _, tipo, nombre, valor = resultado
+
+                if nombre not in nombres_necesarios:
+                    continue
+
+                ls = f"{tipo} {nombre};"
+
+            elif resultado[0] == "DeclaracionMultiple":
+                _, tipo, lista = resultado
+
+                nombres = [n.strip() for n in lista.split(",")]
+
+                necesarios = [
+                    n for n in nombres
+                    if n in nombres_necesarios
+                ]
+
+                if not necesarios:
+                    continue
+
+                ls = f"{tipo} {', '.join(necesarios)};"
+
+            else:
+                continue
+
+        _escribir_fila(
+            hoja_cod, fila_excel, [contador_lineas, ls]
+        )
+
+        fila_excel += 1
+        contador_lineas += 1
             
     hoja_cod.column_dimensions["A"].width = 12
     hoja_cod.column_dimensions["B"].width = 50

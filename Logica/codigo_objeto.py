@@ -96,11 +96,32 @@ class GeneradorObjeto:
             self.loc.pop(x, None)
             self.pend.pop(x, None)
 
-    def _fuente(self, x, reg_dest):
-        """Operando fuente de ADD/SUB/CMP, con el mismo tamaño que el registro destino."""
+    def _ampliar(self, temp):
+        self._asegurar(temp)
+        reg = self.loc[temp]
+
+        if not _es8(reg):
+            return reg
+
+        familia = _fam(reg)
+
+        bajo = familia + "L"
+        alto = familia + "H"
+        completo = familia + "X"
+
+        if reg == alto:
+            self._emit(f"MOV {bajo}, {alto}")
+
+        self._emit(f"MOV {alto}, 0")
+
+        self.loc[temp] = completo
+
+        return completo
+
+    def _fuente(self, x):
         if _es_temp(x):
-            self._asegurar(x)
-            return _como(self.loc[x], reg_dest)
+            return self._ampliar(x)
+
         return self._nom(x)
 
     def _val(self, x):
@@ -149,17 +170,19 @@ class GeneradorObjeto:
             self._emit(f"MOV {self._nom(obj)}, {reg}")
 
     def _sumar_restar(self, obj, fuente, op):
-        self._asegurar(obj)
-        reg = self.loc[obj]
-        src = self._fuente(fuente, reg)
+        reg = self._ampliar(obj)
+        src = self._fuente(fuente)
+
         self._emit(f"{MNEMONICO[op]} {reg}, {src}")
+
         self._liberar(fuente)
 
     def _comparar(self, obj, fuente, op):
-        self._asegurar(obj)
-        reg = self.loc[obj]
-        src = self._fuente(fuente, reg)
+        reg = self._ampliar(obj)
+        src = self._fuente(fuente)
+
         self._emit(f"CMP {reg}, {src}")
+
         self.ultimo_cmp = op
         self._liberar(obj)
         self._liberar(fuente)
